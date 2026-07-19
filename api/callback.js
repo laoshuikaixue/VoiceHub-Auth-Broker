@@ -1,5 +1,63 @@
 const CryptoJS = require('crypto-js');
-const url = require('url');
+const { createHmac, timingSafeEqual } = require('crypto');
+
+const SUPPORTED_PROVIDERS = new Set(['github', 'casdoor', 'google', 'oauth2', 'aggregate']);
+
+const getSingleQueryValue = (value) => typeof value === 'string' ? value : undefined;
+
+const parseCompactState = (state, secretKey) => {
+    const parts = state.split('.');
+    if (parts.length !== 4 || parts[0] !== 'v1') {
+        throw new Error('短 state 格式无效');
+    }
+
+    const [, encodedTarget, nonce, signature] = parts;
+    const payload = `v1.${encodedTarget}.${nonce}`;
+    const expectedSignature = createHmac('sha256', secretKey)
+        .update(payload)
+        .digest()
+        .subarray(0, 12);
+    const providedSignature = Buffer.from(signature, 'base64url');
+
+    if (
+        providedSignature.length !== expectedSignature.length ||
+        !timingSafeEqual(providedSignature, expectedSignature)
+    ) {
+        throw new Error('短 state 签名无效');
+    }
+
+    const target = Buffer.from(encodedTarget, 'base64url').toString('utf8');
+    const targetUrl = new URL(target);
+    if (!['http:', 'https:'].includes(targetUrl.protocol) || targetUrl.origin !== target) {
+        throw new Error('短 state 目标地址无效');
+    }
+
+    return { target, provider: 'aggregate' };
+};
+
+const parseLegacyState = (state, secretKey) => {
+    const rawState = state.replace(/ /g, '+');
+    const bytes = CryptoJS.AES.decrypt(rawState, secretKey);
+    const jsonStr = bytes.toString(CryptoJS.enc.Utf8);
+
+    if (!jsonStr) {
+        throw new Error('解密结果为空字符串');
+    }
+
+    const payload = JSON.parse(jsonStr);
+    const target = payload.target;
+    const provider = payload.provider || 'github';
+    if (!target || !SUPPORTED_PROVIDERS.has(provider)) {
+        throw new Error('旧版 state 负载无效');
+    }
+
+    const targetUrl = new URL(target);
+    if (!['http:', 'https:'].includes(targetUrl.protocol) || targetUrl.origin !== target) {
+        throw new Error('旧版 state 目标地址无效');
+    }
+
+    return { target, provider, forwardedState: rawState };
+};
 
 // Vercel Serverless 函数处理程序
 module.exports = (req, res) => {
@@ -20,53 +78,31 @@ module.exports = (req, res) => {
 
     // 解析查询参数
     // Vercel req.query 已经是解析后的对象
-    const { code, state } = req.query;
+    const code = getSingleQueryValue(req.query.code);
+    const state = getSingleQueryValue(req.query.state);
+    const loginType = getSingleQueryValue(req.query.type);
 
     if (!code || !state) {
         return res.status(400).json({ error: '缺少 code 或 state 参数' });
     }
 
     try {
-        // 解密 State
-        // 重要：从 VoiceHub 传递的 state 必须是 URL 安全编码的（如果需要），
-        // 但这里我们假设是标准的加密字符串，可能包含特殊字符。
-        // 通常 OAuth 提供商会原样返回 state。
-        
-        // 处理 URL 解码中潜在的空格与加号问题（如果框架未处理）
-        const rawState = state.replace(/ /g, '+');
-        
-        const bytes = CryptoJS.AES.decrypt(rawState, SECRET_KEY);
-        const jsonStr = bytes.toString(CryptoJS.enc.Utf8);
-
-        if (!jsonStr) {
-            throw new Error('解密结果为空字符串');
-        }
-
-        const payload = JSON.parse(jsonStr);
-        const target = payload.target;
-        const provider = payload.provider || 'github'; // 默认为 github 以兼容旧版
-
-        if (!target) {
-            throw new Error('在 state 负载中未找到目标来源');
-        }
-
-        // 安全检查（可选但推荐）
-        // 如果需要，可以将目标限制为特定域名
-        // const ALLOWED_DOMAINS = ['.vercel.app', '.netlify.app', 'localhost'];
-        // if (!ALLOWED_DOMAINS.some(d => target.includes(d))) { ... }
-
-        // 构建重定向 URL
-        // 我们保留 code 和 state 以将它们传回原始应用
-        const redirectUrl = `${target}/api/auth/${provider}/callback?code=${encodeURIComponent(code)}&state=${encodeURIComponent(rawState)}`;
+        const parsed = state.startsWith('v1.')
+            ? parseCompactState(state, SECRET_KEY)
+            : parseLegacyState(state, SECRET_KEY);
+        const forwardedState = parsed.forwardedState || state;
+        const redirectUrl = new URL(`/api/auth/${parsed.provider}/callback`, `${parsed.target}/`);
+        redirectUrl.searchParams.set('code', code);
+        redirectUrl.searchParams.set('state', forwardedState);
+        if (loginType) redirectUrl.searchParams.set('type', loginType);
 
         // 执行重定向
         res.statusCode = 302;
-        res.setHeader('Location', redirectUrl);
+        res.setHeader('Location', redirectUrl.toString());
         res.end();
 
     } catch (error) {
         console.error('Broker 逻辑错误:', error.message);
-        console.error('收到的 State:', state);
         
         return res.status(400).json({ 
             error: '无效请求', 

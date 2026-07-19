@@ -14,6 +14,9 @@
 |:---------------------|:--------------------------------------------------|
 | `OAUTH_STATE_SECRET` | **必须**。用于解密 State 参数的密钥。必须与 VoiceHub 主项目中的配置完全一致。 |
 
+> VoiceHub 的 OAuth 配置已经迁移到管理员后台数据库。这里的 `OAUTH_STATE_SECRET`
+> 必须与 VoiceHub 管理员后台“OAuth State 密钥”保持一致，而不是要求 VoiceHub 主项目继续使用同名环境变量。
+
 ## 🔗 连接 GitHub App
 
 1. 部署完成后，获得你的 Broker 域名，例如 `https://your-broker.vercel.app`。
@@ -23,15 +26,10 @@
 
 ## 🔗 连接 VoiceHub 主项目
 
-在你的 VoiceHub 主项目（无论是本地开发还是线上部署）的 `.env` 中配置：
+在 VoiceHub 管理员后台的 OAuth 配置页面中填写：
 
-```bash
-# 指向刚刚部署的 Broker 服务地址
-OAUTH_REDIRECT_URI=https://your-broker.vercel.app/callback
-
-# 必须与 Broker 服务中的密钥一致
-OAUTH_STATE_SECRET=your_super_secret_key
-```
+- **OAuth 重定向 URI**：`https://your-broker.vercel.app/callback`
+- **OAuth State 密钥**：与 Broker 环境变量 `OAUTH_STATE_SECRET` 完全一致的强随机字符串
 
 ## 📦 项目结构
 
@@ -40,6 +38,7 @@ OAUTH_STATE_SECRET=your_super_secret_key
 
 ## 🛡 安全原理
 
-1. **State 加密**: VoiceHub 主项目生成包含自身 URL 的 State，并使用 AES 加密。
-2. **中转解析**: Broker 收到 GitHub 回调后，使用相同密钥解密 State，获取目标 URL。
-3. **安全跳转**: Broker 将请求 302 重定向回目标 URL，完成 OAuth 流程。
+1. **标准 OAuth State**：GitHub 等提供商继续使用 AES 加密 State，Broker 解密后获取目标 URL。
+2. **聚合登录短 State**：聚合登录会限制 State 长度，VoiceHub 改用不超过 100 字符、带随机数和 HMAC 签名的短 State。
+3. **防伪造转发**：Broker 使用与 VoiceHub 后台一致的密钥验证 HMAC，拒绝伪造目标地址。
+4. **完整状态校验**：完整 AES State 只保存在 VoiceHub 的 HttpOnly Cookie 中，回调后仍会验证 CSRF、有效期、Provider 和返回路径。
