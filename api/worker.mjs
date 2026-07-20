@@ -55,10 +55,12 @@ const validateTarget = (target, label) => {
   const targetUrl = new URL(target);
   if (
     !["http:", "https:"].includes(targetUrl.protocol) ||
-    targetUrl.origin !== target
+    ![target, target.replace(/\/$/, "")].includes(targetUrl.origin)
   ) {
     throw new Error(`${label}目标地址无效`);
   }
+
+  return targetUrl.origin;
 };
 
 const parseCompactState = async (state, secretKey) => {
@@ -76,8 +78,7 @@ const parseCompactState = async (state, secretKey) => {
     throw new Error("短 state 签名无效");
   }
 
-  const target = base64UrlToString(encodedTarget);
-  validateTarget(target, "短 state ");
+  const target = validateTarget(base64UrlToString(encodedTarget), "短 state ");
 
   return { target, provider: "aggregate" };
 };
@@ -98,9 +99,9 @@ const parseLegacyState = (state, secretKey) => {
     throw new Error("旧版 state 负载无效");
   }
 
-  validateTarget(target, "旧版 state ");
+  const normalizedTarget = validateTarget(target, "旧版 state ");
 
-  return { target, provider, forwardedState: rawState };
+  return { target: normalizedTarget, provider, forwardedState: rawState };
 };
 
 const jsonResponse = (body, status) =>
