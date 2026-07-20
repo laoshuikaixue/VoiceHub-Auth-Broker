@@ -35,7 +35,13 @@ scripts/package-lock.json
 # Local env files
 .env
 .env.*
+.dev.vars
+.dev.vars.*
 !.env.example
+!.dev.vars.example
+
+# Cloudflare Workers
+.wrangler
 
 # Tencent Cloud EdgeOne
 .edgeone/*
