@@ -1,0 +1,26 @@
+# Netlify 部署配置
+
+[build]
+# 本仓库没有构建产物，只需要安装依赖（crypto-js）
+command = "npm install"
+# Netlify 必须有发布目录，根目录没有静态文件，因此指向 public
+publish = "public"
+functions = "netlify/functions"
+
+[functions]
+# 用 esbuild 把 crypto-js 等依赖一起打包进函数，避免运行时缺少 node_modules
+node_bundler = "esbuild"
+
+# 回调地址保持不变：/callback 直接改写到了中转函数
+[[redirects]]
+from = "/callback"
+to = "/.netlify/functions/callback"
+status = 200
+force = true
+
+# 兼容 Vercel 版本的 /api/callback 路径
+[[redirects]]
+from = "/api/callback"
+to = "/.netlify/functions/callback"
+status = 200
+force = true

@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>VoiceHub Auth Broker</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #0f1115;
+        --fg: #e6e8ee;
+        --muted: #99a0b2;
+        --line: #262a35;
+        --accent: #4ade80;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        padding: 24px;
+        background: var(--bg);
+        color: var(--fg);
+        font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+        line-height: 1.7;
+      }
+      main {
+        max-width: 640px;
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 32px;
+        background: #151822;
+      }
+      h1 {
+        margin: 0 0 8px;
+        font-size: 22px;
+      }
+      p {
+        margin: 0 0 16px;
+        color: var(--muted);
+        font-size: 15px;
+      }
+      code {
+        padding: 2px 6px;
+        border-radius: 5px;
+        background: #0b0d12;
+        color: var(--accent);
+        font-family: ui-monospace, Consolas, monospace;
+        font-size: 13px;
+      }
+      ul {
+        margin: 0 0 20px;
+        padding-left: 20px;
+        color: var(--muted);
+        font-size: 15px;
+      }
+      footer {
+        margin-top: 24px;
+        padding-top: 16px;
+        border-top: 1px solid var(--line);
+        color: var(--muted);
+        font-size: 13px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>VoiceHub Auth Broker</h1>
+      <p>
+        这是一个 OAuth 回调中转服务，只提供回调端点，没有可浏览的页面。
+      </p>
+      <ul>
+        <li>回调地址：<code>/callback</code></li>
+        <li>必需参数：<code>code</code>、<code>state</code></li>
+        <li>可选参数：<code>type</code></li>
+      </ul>
+      <p>
+        正常流程下，这个服务会把请求 302 转发到 VoiceHub 主项目的
+        <code>/api/auth/:provider/callback</code>，请直接从登录入口访问，不要手动打开本页面。
+      </p>
+      <footer>
+        若在本机部署，请确认已配置环境变量 <code>OAUTH_STATE_SECRET</code>。
+      </footer>
+    </main>
+  </body>
+</html>

@@ -30,6 +30,7 @@ backups/
 .qoder
 .figma
 .netlify
+.qoder-credits
 scripts/package-lock.json
 
 # Local env files
