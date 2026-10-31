@@ -4,10 +4,15 @@
   "description": "VoiceHub 的 OAuth 中转服务",
   "main": "api/index.js",
   "scripts": {
-    "start": "node api/index.js"
+    "start": "node api/index.js",
+    "dev:worker": "wrangler dev",
+    "deploy:worker": "wrangler deploy"
   },
   "dependencies": {
     "crypto-js": "^4.2.0"
+  },
+  "devDependencies": {
+    "wrangler": "^4.25.0"
   },
   "engines": {
     "node": ">=18"
